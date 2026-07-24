@@ -72,7 +72,7 @@ A high-performance sports analytics platform engineered for the **FIFA World Cup
 ├── web/                   # Static SEO Website (Astro 4.x)
 │   └── src/pages/         # Dynamic Astro routes & match templates
 ├── ops/                   # Nginx config, deployment scripts & systemd service units
-├── generate_content.py    # Match preview generator
+├── generate_content.py    # Automated match preview generator
 ├── indexnow-submit.mjs    # IndexNow protocol submission script
 ├── player_ids.json        # Wikidata player dataset
 └── requirements.txt       # Python backend dependencies
