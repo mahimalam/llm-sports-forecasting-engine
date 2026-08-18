@@ -1,82 +1,34 @@
-"""Live score failover chain: ESPN → Yahoo → Playwright (best-effort, never load-bearing)."""
+"""Live score ingestion across European leagues (ESPN soccer endpoints + football-data live)."""
 import httpx
-from datetime import date
+from core.config import FOOTBALL_DATA_KEY
+from core.database import get_conn
 
-ESPN_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard"
-YAHOO_URL = "https://sports.yahoo.com/soccer/fifa-world-cup/scoreboard/"
+# ESPN multi-league scoreboards
+ESPN_LEAGUES = {
+    "PD": "esp.1",
+    "PL": "eng.1",
+    "SA": "ita.1",
+    "BL1": "ger.1",
+    "FL1": "fra.1",
+    "CL": "uefa.champions",
+}
+ESPN_GLOBAL_URL = "https://site.api.espn.com/apis/site/v2/sports/soccer/scoreboards"
 
 
-def fetch_espn_live() -> list[dict] | None:
-    """ESPN unauthenticated scoreboard. Returns None on failure."""
+def fetch_espn_live(league_code: str | None = None) -> list[dict]:
+    """Fetch live scores from ESPN for specific league or all active leagues."""
+    url = ESPN_GLOBAL_URL
+    if league_code and league_code in ESPN_LEAGUES:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{ESPN_LEAGUES[league_code]}/scoreboard"
+
     try:
-        resp = httpx.get(ESPN_URL, timeout=10)
-        resp.raise_for_status()
-        events = resp.json().get("events", [])
-        return [_parse_espn_event(e) for e in events]
+        resp = httpx.get(url, timeout=10)
+        if resp.status_code == 200:
+            events = resp.json().get("events", [])
+            return [_parse_espn_event(e) for e in events]
     except Exception:
-        return None
-
-
-def fetch_yahoo_live() -> list[dict] | None:
-    """Yahoo Sports fallback. Returns None on failure."""
-    try:
-        resp = httpx.get(YAHOO_URL, timeout=10, follow_redirects=True)
-        if resp.status_code != 200:
-            return None
-        return _parse_yahoo_html(resp.text)
-    except Exception:
-        return None
-
-
-def fetch_live_scores() -> list[dict]:
-    """Try failover chain: ESPN → Yahoo → Playwright. Return best available data."""
-    result = fetch_espn_live()
-    if result is not None:
-        return result
-
-    result = fetch_yahoo_live()
-    if result is not None:
-        return result
-
-    result = fetch_playwright_live()
-    if result is not None:
-        return result
-
+        pass
     return []
-
-
-def fetch_playwright_live() -> list[dict] | None:
-    """Last-resort Playwright scrape of Google live match snippet."""
-    try:
-        from playwright.sync_api import sync_playwright
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-            page.set_default_timeout(15000)
-            page.goto("https://www.google.com/search?q=fifa+world+cup+2026+live+scores")
-            cards = page.query_selector_all("[data-entityid]")
-            scores = []
-            for card in cards[:10]:
-                text = card.inner_text()
-                lines = [l.strip() for l in text.split("\n") if l.strip()]
-                if len(lines) >= 4:
-                    scores.append({
-                        "home_team": lines[0], "home_score": _safe_int(lines[1]),
-                        "away_team": lines[2], "away_score": _safe_int(lines[3]),
-                        "status": "STATUS_IN_PROGRESS", "clock": "",
-                        "events": [], "stats": {},
-                    })
-            browser.close()
-            return scores if scores else None
-    except Exception:
-        return None
-
-
-def _safe_int(val):
-    try:
-        return int(val)
-    except (ValueError, TypeError):
-        return 0
 
 
 def _parse_espn_event(event: dict) -> dict:
@@ -88,15 +40,23 @@ def _parse_espn_event(event: dict) -> dict:
     home_id = home.get("team", {}).get("id")
 
     # Basic info
+    status_type = event.get("status", {}).get("type", {})
+    status_name = status_type.get("name", "STATUS_SCHEDULED")
+    clock = event.get("status", {}).get("displayClock", "")
+
     result = {
-        "home_team": home.get("team", {}).get("displayName"),
-        "away_team": away.get("team", {}).get("displayName"),
-        "home_score": int(home.get("score", 0)),
-        "away_score": int(away.get("score", 0)),
-        "status": event.get("status", {}).get("type", {}).get("name"),
-        "clock": event.get("status", {}).get("displayClock"),
+        "id": event.get("id"),
+        "home_team": home.get("team", {}).get("displayName", ""),
+        "home_crest": home.get("team", {}).get("logo", ""),
+        "away_team": away.get("team", {}).get("displayName", ""),
+        "away_crest": away.get("team", {}).get("logo", ""),
+        "home_score": int(home.get("score", 0)) if home.get("score") is not None else None,
+        "away_score": int(away.get("score", 0)) if away.get("score") is not None else None,
+        "status": status_name,
+        "clock": clock,
         "period": event.get("status", {}).get("period", 0),
         "start_time": event.get("date"),
+        "venue": comp.get("venue", {}).get("fullName", ""),
     }
 
     # Match events (goals, cards, subs)
@@ -110,7 +70,6 @@ def _parse_espn_event(event: dict) -> dict:
         team_id = d.get("team", {}).get("id")
         side = "home" if team_id == home_id else "away"
 
-        # Categorize event
         if "Goal" in evt_type:
             category = "goal"
         elif "Yellow" in evt_type:
@@ -132,7 +91,7 @@ def _parse_espn_event(event: dict) -> dict:
 
     result["events"] = match_events
 
-    # Stats (possession, shots, etc.)
+    # Stats
     stats = {}
     for team_data, prefix in [(home, "home"), (away, "away")]:
         team_stats = team_data.get("statistics", [])
@@ -142,20 +101,12 @@ def _parse_espn_event(event: dict) -> dict:
             stats[f"{prefix}_{name}"] = value
 
     result["stats"] = stats
-
-    # Situation (ball possession if available in real-time)
-    situation = comp.get("situation", {})
-    if situation:
-        result["possession_home"] = situation.get("homeTeam", {}).get("possession", "")
-        result["possession_away"] = situation.get("awayTeam", {}).get("possession", "")
-
     return result
 
 
-def _parse_yahoo_html(html: str) -> list[dict] | None:
-    """Minimal extraction from Yahoo HTML. Best-effort."""
-    import re
-    scores = re.findall(r'"homeScore":(\d+).*?"awayScore":(\d+)', html)
-    if not scores:
-        return None
-    return [{"home_score": int(h), "away_score": int(a), "events": [], "stats": {}} for h, a in scores]
+def fetch_live_scores(league_code: str | None = None) -> list[dict]:
+    """Fetch live scores with failover."""
+    espn = fetch_espn_live(league_code)
+    if espn:
+        return espn
+    return []

@@ -1,5 +1,5 @@
 #!/bin/bash
-# EAP-Sports: One-command deploy to production VPS
+# MatchIQ: One-command deploy to production VPS
 # Usage: ./ops/deploy.sh [user@host]
 set -euo pipefail
 
@@ -8,7 +8,7 @@ APP_DIR="/opt/eap-sports"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
-echo "[INFO] Deploying EAP-Sports to $REMOTE..."
+echo "[INFO] Deploying MatchIQ to $REMOTE..."
 
 # ─── 1. Sync project files ───────────────────────────────
 echo "[INFO] Syncing files..."
@@ -31,23 +31,16 @@ if [ ! -d .venv ]; then
 fi
 .venv/bin/pip install -q -r requirements.txt
 
-# Playwright browser
-.venv/bin/python -m playwright install chromium --with-deps 2>/dev/null || true
-
-# Init DB
+# Init DB schema
 .venv/bin/python -c "from core.database import init_db; init_db()"
 
-# Build TMA
-cd tma && npm install --silent && npm run build && cd ..
-
 # Build Astro site
-cd web && npm install --silent && npm run build && cd ..
+if [ -d web ]; then
+    cd web && npm install --silent && npm run build && cd ..
+fi
 
 # Install systemd units
 cp ops/eap-api.service /etc/systemd/system/
-cp ops/eap-bot.service /etc/systemd/system/
-cp ops/eap-content.service /etc/systemd/system/
-cp ops/eap-content.timer /etc/systemd/system/
 systemctl daemon-reload
 
 # Install nginx config
@@ -56,19 +49,15 @@ ln -sf /etc/nginx/sites-available/eap-sports /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 
 # Make scripts executable
-chmod +x ops/backup.sh ops/watchdog.sh
+chmod +x ops/backup.sh ops/watchdog.sh 2>/dev/null || true
 
-# Install cron jobs
-(crontab -l 2>/dev/null | grep -v eap-sports; echo "0 * * * * $APP_DIR/ops/backup.sh >> /var/log/eap-backup.log 2>&1"; echo "*/5 * * * * $APP_DIR/ops/watchdog.sh >> /var/log/eap-watchdog.log 2>&1") | crontab -
-
-# Start/restart services
-systemctl enable --now eap-api eap-bot eap-content.timer
-systemctl restart eap-api eap-bot
+# Start/restart API service
+systemctl enable --now eap-api
+systemctl restart eap-api
 
 echo "[SUCCESS] Deploy complete!"
 EOF
 
 echo ""
-echo "[INFO] EAP-Sports is live at https://vexp.me"
-echo "   Bot: @EAPSportsBot"
+echo "[INFO] MatchIQ is live at https://vexp.me"
 echo "   API: https://vexp.me/api/health"

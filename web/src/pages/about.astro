@@ -1,39 +1,148 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
-<BaseLayout title="About — MatchIQ" description="About MatchIQ: AI-powered FIFA World Cup 2026 predictions, live scores, and tactical analysis.">
-  <article class="legal-page">
+
+<BaseLayout
+  title="About MatchIQ & Support Us"
+  description="About MatchIQ: free, ad-free European football match center with live scores, verified lineups, standings, and community discussions."
+>
+  <article class="about-page">
+    <span class="eyebrow">About the Project</span>
     <h1>About MatchIQ</h1>
-    <p class="legal-date">FIFA World Cup 2026 Companion Platform</p>
+    <p class="about-tagline">Fast, clean, and community-driven football match center.</p>
 
-    <h2>What We Do</h2>
-    <p>MatchIQ provides AI-powered match predictions, live scores, and tactical analysis for the FIFA World Cup 2026. Our Poisson-based prediction engine analyzes team form, historical results, squad strength, and head-to-head records to deliver win probabilities for every match.</p>
+    <h2>What is MatchIQ?</h2>
+    <p>MatchIQ is an independent football platform designed for fans who want instant scores, official starting lineups, and real-time match events without clutter, intrusive ads, or paywalled statistics. We cover Europe's top competitions including La Liga, Premier League, Serie A, Bundesliga, Ligue 1, and the UEFA Champions League.</p>
 
-    <h2>Our Predictions</h2>
-    <p>We combine statistical modeling (Poisson distribution) with AI analysis to generate match predictions. Our system processes attack strength, defense ratings, and recent form data to compute probabilities for home win, draw, and away win outcomes.</p>
-
-    <h2>Features</h2>
-    <ul>
-      <li><strong>Match Predictions:</strong> Win probabilities and score forecasts for every World Cup game.</li>
-      <li><strong>Live Scores:</strong> Real-time scores, match events, and statistics.</li>
-      <li><strong>Community Chat:</strong> Discuss matches live with other fans.</li>
-      <li><strong>Telegram Mini App:</strong> Full experience available inside Telegram.</li>
+    <h2>Key Features</h2>
+    <ul class="features-list">
+      <li><strong>Real-Time Match Center:</strong> Instant goal alerts, live clock, and event timelines.</li>
+      <li><strong>Starting Lineups:</strong> Official pitch formations and substitute benches.</li>
+      <li><strong>League Tables:</strong> Up-to-date standings with qualification and relegation zones.</li>
+      <li><strong>Fan Match Chat:</strong> Lightweight, standalone room discussions during live matches without social media logins.</li>
+      <li><strong>100% Free & Open:</strong> No subscriptions, no ads, and no locked statistics.</li>
     </ul>
 
-    <h2>Technology</h2>
-    <p>Built with FastAPI, React, Astro, and powered by Google Gemini AI. Hosted on Cloudflare's global CDN for fast access worldwide.</p>
+    <!-- DONATION SECTION -->
+    <section id="donate" class="donate-section">
+      <div class="donate-box">
+        <span class="donate-eyebrow">Support Our Development</span>
+        <h2>Keep MatchIQ Running & Ad-Free</h2>
+        <p>MatchIQ is built and maintained by independent football enthusiasts. We believe sports data and match experiences should remain free and accessible to everyone.</p>
+        <p>Server infrastructure, real-time sports data feeds, and high-speed delivery require ongoing costs. If you find value in MatchIQ, any small donation directly helps us cover server costs, add new leagues, and keep the platform completely ad-free.</p>
 
-    <h2>Contact</h2>
-    <p>Reach us on Telegram: <a href="https://t.me/VexpMatchIQBot" target="_blank">@VexpMatchIQBot</a></p>
+        <div class="donate-links">
+          <a href="https://ko-fi.com" target="_blank" rel="noopener noreferrer" class="donate-btn kofi">
+            ☕ Buy us a Coffee on Ko-fi
+          </a>
+          <a href="https://github.com/sponsors" target="_blank" rel="noopener noreferrer" class="donate-btn github">
+            💜 Sponsor on GitHub
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <h2>Technology Stack</h2>
+    <p>Built with Astro 4, Vanilla CSS, FastAPI, and SQLite (WAL mode). Delivered globally with fast response times.</p>
   </article>
 </BaseLayout>
 
 <style>
-  .legal-page { max-width: 700px; margin: 0 auto; padding: 40px 20px; }
-  .legal-page h1 { font-size: 28px; font-weight: 900; margin-bottom: 8px; }
-  .legal-date { font-size: 12px; color: var(--text-muted); margin-bottom: 32px; }
-  .legal-page h2 { font-size: 18px; font-weight: 700; margin: 28px 0 12px; color: var(--text-primary); }
-  .legal-page p, .legal-page li { font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
-  .legal-page ul { padding-left: 20px; margin: 8px 0; }
-  .legal-page a { color: var(--accent); text-decoration: none; }
+  .about-page {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .about-page h1 {
+    font-size: clamp(26px, 4vw, 36px);
+    margin: 0;
+  }
+  .about-tagline {
+    font-size: 15px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .about-page h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 20px;
+    margin-bottom: 8px;
+  }
+  .features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 20px;
+    color: var(--text-secondary);
+  }
+  .features-list li { line-height: 1.6; }
+
+  /* Donate Section */
+  .donate-section {
+    margin: 32px 0 16px;
+  }
+  .donate-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    background: linear-gradient(180deg, var(--bg-surface) 0%, rgba(74,158,255,0.04) 100%);
+  }
+  .donate-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .donate-box h2 {
+    margin-top: 6px;
+    margin-bottom: 12px;
+    font-size: 22px;
+  }
+  .donate-links {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+  }
+  .donate-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .donate-btn.kofi {
+    background: #FF5E5B;
+    color: #fff;
+  }
+  .donate-btn.kofi:hover {
+    background: #ff4743;
+    text-decoration: none;
+    transform: translateY(-1px);
+  }
+  .donate-btn.github {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+  }
+  .donate-btn.github:hover {
+    border-color: var(--border-hover);
+    text-decoration: none;
+    transform: translateY(-1px);
+  }
 </style>

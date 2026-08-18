@@ -1,0 +1,707 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+
+// Enable server-side / client-side rendering for match page
+export const prerender = false;
+const { id } = Astro.params;
+---
+
+<BaseLayout
+  title={`Match Details & Lineups`}
+  description="Follow live score, starting lineups, match events timeline, and live fan chat."
+>
+  <div class="match-detail-page">
+    <!-- BACK LINK -->
+    <a href="/matches/" class="back-link">&larr; Back to Matches</a>
+
+    <!-- MATCH HERO / SCOREBOARD -->
+    <div class="match-hero-card" id="match-hero">
+      <div class="hero-top-bar">
+        <div class="comp-badge" id="hero-comp">
+          <img id="hero-comp-emblem" src="" alt="" class="comp-emblem-sm" style="display:none;" />
+          <span id="hero-comp-name">League Match</span>
+        </div>
+        <span class="match-status" id="hero-status">Loading...</span>
+      </div>
+
+      <div class="hero-teams-grid">
+        <!-- HOME TEAM -->
+        <div class="hero-team home-team">
+          <img id="home-crest" src="" alt="" class="hero-crest" style="display:none;" />
+          <h2 id="home-name" class="hero-team-name">Home Team</h2>
+        </div>
+
+        <!-- SCORE / VS -->
+        <div class="hero-center">
+          <div class="score-display" id="score-box">
+            <span id="home-score" class="score-num">-</span>
+            <span class="score-divider">:</span>
+            <span id="away-score" class="score-num">-</span>
+          </div>
+          <span class="hero-time" id="hero-time"></span>
+          <span class="hero-venue" id="hero-venue"></span>
+        </div>
+
+        <!-- AWAY TEAM -->
+        <div class="hero-team away-team">
+          <img id="away-crest" src="" alt="" class="hero-crest" style="display:none;" />
+          <h2 id="away-name" class="hero-team-name">Away Team</h2>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB NAVIGATION -->
+    <div class="match-tabs">
+      <button class="match-tab active" data-tab="timeline">Events Timeline</button>
+      <button class="match-tab" data-tab="lineups">Starting Lineups</button>
+      <button class="match-tab" data-tab="stats">Match Stats</button>
+      <button class="match-tab" data-tab="chat">Live Match Chat</button>
+    </div>
+
+    <!-- TAB PANELS -->
+    <div class="tab-content">
+      <!-- 1. TIMELINE PANEL -->
+      <div class="panel-section active" id="tab-timeline">
+        <div class="events-card">
+          <div id="events-empty" class="panel-empty" style="display:none;">
+            <p>No major match events (goals, cards) recorded yet.</p>
+          </div>
+          <div class="timeline-list" id="events-list"></div>
+        </div>
+      </div>
+
+      <!-- 2. LINEUPS PANEL -->
+      <div class="panel-section" id="tab-lineups">
+        <div class="lineups-grid">
+          <!-- HOME LINEUP -->
+          <div class="lineup-card">
+            <h3 id="lineup-home-title">Home Lineup</h3>
+            <div class="lineup-block">
+              <span class="lineup-group-title">Starting XI</span>
+              <ul class="player-list" id="home-starters"></ul>
+            </div>
+            <div class="lineup-block">
+              <span class="lineup-group-title">Substitutes</span>
+              <ul class="player-list subs-list" id="home-subs"></ul>
+            </div>
+          </div>
+
+          <!-- AWAY LINEUP -->
+          <div class="lineup-card">
+            <h3 id="lineup-away-title">Away Lineup</h3>
+            <div class="lineup-block">
+              <span class="lineup-group-title">Starting XI</span>
+              <ul class="player-list" id="away-starters"></ul>
+            </div>
+            <div class="lineup-block">
+              <span class="lineup-group-title">Substitutes</span>
+              <ul class="player-list subs-list" id="away-subs"></ul>
+            </div>
+          </div>
+        </div>
+        <div id="lineups-empty" class="panel-empty" style="display:none;">
+          <p>Official starting lineups will be published 30-60 minutes before kickoff.</p>
+        </div>
+      </div>
+
+      <!-- 3. STATS PANEL -->
+      <div class="panel-section" id="tab-stats">
+        <div class="stats-card" id="stats-container">
+          <div id="stats-empty" class="panel-empty">
+            <p>Detailed match statistics will update live once the match commences.</p>
+          </div>
+          <div class="stats-bars" id="stats-list" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- 4. LIVE CHAT PANEL -->
+      <div class="panel-section" id="tab-chat">
+        <div class="chat-container">
+          <!-- JOIN OVERLAY (IF NO SESSION) -->
+          <div class="chat-join-box" id="chat-join-box">
+            <h4>Join Match Discussion</h4>
+            <p>Choose a fan nickname to participate in real-time match discussion. No account or registration needed.</p>
+            <form id="chat-join-form" class="join-form">
+              <input type="text" id="chat-nickname-input" placeholder="e.g. Madridista99, BlueFan" maxlength="20" required />
+              <button type="submit" class="btn-primary">Join Room</button>
+            </form>
+          </div>
+
+          <!-- ACTIVE CHAT VIEW -->
+          <div class="chat-active-box" id="chat-active-box" style="display:none;">
+            <div class="chat-messages-area" id="chat-messages-area">
+              <div class="chat-empty-msg">Welcome to the match chat! Keep conversation friendly.</div>
+            </div>
+
+            <div class="chat-typing-indicator" id="chat-typing-indicator"></div>
+
+            <form id="chat-send-form" class="chat-input-row">
+              <span class="current-user-tag" id="current-user-tag">User</span>
+              <input type="text" id="chat-msg-input" placeholder="Type a message..." maxlength="400" required autocomplete="off" />
+              <button type="submit" class="btn-primary" id="chat-send-btn">Send</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .match-detail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .back-link {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+  }
+  .back-link:hover { color: var(--accent); }
+
+  /* Hero Card */
+  .match-hero-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+  }
+  .hero-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .comp-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+  }
+  .comp-emblem-sm {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+  }
+  .match-status {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+  }
+
+  .hero-teams-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 24px;
+  }
+  .hero-team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+  }
+  .hero-crest {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+  }
+  .hero-team-name {
+    margin: 0;
+    font-size: clamp(16px, 2.5vw, 22px);
+    font-weight: 700;
+  }
+
+  .hero-center {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 140px;
+  }
+  .score-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    padding: 8px 20px;
+    border-radius: 8px;
+  }
+  .score-num {
+    font-family: var(--font-mono);
+    font-size: 32px;
+    font-weight: 800;
+    color: var(--text-primary);
+  }
+  .score-divider {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .hero-time {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+  }
+  .hero-venue {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  /* Tabs */
+  .match-tabs {
+    display: flex;
+    gap: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .match-tabs::-webkit-scrollbar { display: none; }
+  .match-tab {
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 10px 16px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .match-tab:hover { color: var(--text-primary); }
+  .match-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Panel Sections */
+  .panel-section { display: none; }
+  .panel-section.active { display: block; }
+  .panel-empty {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  /* Events Timeline */
+  .events-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .timeline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  :global(.timeline-item) {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    border-left: 3px solid var(--accent);
+  }
+  :global(.timeline-min) {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    min-width: 32px;
+  }
+  :global(.timeline-detail) {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  /* Lineups */
+  .lineups-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .lineup-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+  .lineup-card h3 { margin-top: 0; margin-bottom: 14px; font-size: 16px; }
+  .lineup-block { margin-bottom: 16px; }
+  .lineup-group-title {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  .player-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  :global(.player-item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 6px 10px;
+    background: var(--bg-elevated);
+    border-radius: 4px;
+  }
+  :global(.player-num) {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  :global(.player-pos) {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+  }
+
+  /* Stats */
+  .stats-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  /* Chat Section */
+  .chat-container {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    min-height: 380px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-join-box {
+    max-width: 400px;
+    margin: 40px auto;
+    text-align: center;
+  }
+  .chat-join-box h4 { font-size: 18px; margin-bottom: 8px; }
+  .join-form {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .join-form input {
+    flex: 1;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 14px;
+    outline: none;
+  }
+  .join-form input:focus { border-color: var(--accent); }
+
+  .chat-active-box {
+    display: flex;
+    flex-direction: column;
+    height: 440px;
+  }
+  .chat-messages-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--bg-primary);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+  }
+  .chat-empty-msg {
+    color: var(--text-muted);
+    font-size: 13px;
+    text-align: center;
+    margin: auto;
+  }
+  .chat-typing-indicator {
+    height: 18px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .chat-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .current-user-tag {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-subtle);
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+  }
+  .chat-input-row input {
+    flex: 1;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 14px;
+    outline: none;
+  }
+  .chat-input-row input:focus { border-color: var(--accent); }
+
+  :global(.msg-bubble) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 80%;
+  }
+  :global(.msg-author) {
+    font-size: 11px;
+    font-weight: 700;
+  }
+  :global(.msg-text) {
+    background: var(--bg-elevated);
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text-primary);
+  }
+
+  @media (max-width: 700px) {
+    .hero-teams-grid { grid-template-columns: 1fr; gap: 16px; }
+    .lineups-grid { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script is:inline define:vars={{ matchId: id }}>
+(function() {
+  var session = JSON.parse(localStorage.getItem('matchiq_chat_session') || 'null');
+  var room = 'match_' + matchId;
+  var lastMsgId = 0;
+  var pollTimer = null;
+
+  function formatMatchTime(utcStr) {
+    if (!utcStr) return '';
+    var d = new Date(utcStr);
+    return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' • ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function loadMatch() {
+    fetch('/api/match/' + matchId)
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        var m = data.match;
+        if (!m) return;
+
+        // Header
+        document.getElementById('hero-comp-name').textContent = m.competition_name || 'Football Match';
+        if (m.competition_emblem) {
+          var compEmb = document.getElementById('hero-comp-emblem');
+          compEmb.src = m.competition_emblem;
+          compEmb.style.display = 'inline-block';
+        }
+
+        document.getElementById('home-name').textContent = m.home_team || 'Home';
+        document.getElementById('away-name').textContent = m.away_team || 'Away';
+
+        if (m.home_crest) {
+          var hc = document.getElementById('home-crest');
+          hc.src = m.home_crest;
+          hc.style.display = 'block';
+        }
+        if (m.away_crest) {
+          var ac = document.getElementById('away-crest');
+          ac.src = m.away_crest;
+          ac.style.display = 'block';
+        }
+
+        document.getElementById('home-score').textContent = m.home_score !== null && m.home_score !== undefined ? m.home_score : '-';
+        document.getElementById('away-score').textContent = m.away_score !== null && m.away_score !== undefined ? m.away_score : '-';
+        document.getElementById('hero-status').textContent = m.status === 'IN_PROGRESS' ? 'LIVE (' + (m.minute || "45'") + ')' : m.status;
+        document.getElementById('hero-time').textContent = formatMatchTime(m.utc_date);
+        document.getElementById('hero-venue').textContent = m.venue ? '📍 ' + m.venue : '';
+
+        // Events
+        var eventsList = document.getElementById('events-list');
+        var eventsEmpty = document.getElementById('events-empty');
+        if (data.events && data.events.length > 0) {
+          eventsEmpty.style.display = 'none';
+          eventsList.innerHTML = data.events.map(function(e) {
+            return '<div class="timeline-item">' +
+              '<span class="timeline-min">' + (e.minute ? e.minute + "'" : '•') + '</span>' +
+              '<span class="timeline-detail">' + (e.type === 'goal' ? '⚽ ' : '🟨 ') + e.player_name + (e.detail ? ' (' + e.detail + ')' : '') + '</span>' +
+            '</div>';
+          }).join('');
+        } else {
+          eventsEmpty.style.display = 'block';
+        }
+
+        // Lineups
+        var hs = document.getElementById('home-starters');
+        var hsubs = document.getElementById('home-subs');
+        var as = document.getElementById('away-starters');
+        var asubs = document.getElementById('away-subs');
+        var lineupsEmpty = document.getElementById('lineups-empty');
+
+        if (data.lineups && data.lineups.home && data.lineups.home.starters.length > 0) {
+          lineupsEmpty.style.display = 'none';
+          document.getElementById('lineup-home-title').textContent = m.home_team + ' Starting XI';
+          document.getElementById('lineup-away-title').textContent = m.away_team + ' Starting XI';
+
+          hs.innerHTML = data.lineups.home.starters.map(function(p) {
+            return '<li class="player-item"><span class="player-num">' + (p.shirt_number || '#') + '</span><span>' + p.player_name + '</span><span class="player-pos">' + (p.position || '') + '</span></li>';
+          }).join('');
+          hsubs.innerHTML = data.lineups.home.substitutes.map(function(p) {
+            return '<li class="player-item"><span class="player-num">' + (p.shirt_number || '#') + '</span><span>' + p.player_name + '</span></li>';
+          }).join('');
+
+          as.innerHTML = data.lineups.away.starters.map(function(p) {
+            return '<li class="player-item"><span class="player-num">' + (p.shirt_number || '#') + '</span><span>' + p.player_name + '</span><span class="player-pos">' + (p.position || '') + '</span></li>';
+          }).join('');
+          asubs.innerHTML = data.lineups.away.substitutes.map(function(p) {
+            return '<li class="player-item"><span class="player-num">' + (p.shirt_number || '#') + '</span><span>' + p.player_name + '</span></li>';
+          }).join('');
+        } else {
+          lineupsEmpty.style.display = 'block';
+        }
+      })
+      .catch(function() {});
+  }
+
+  // Tab switching
+  var tabs = document.querySelectorAll('.match-tab');
+  tabs.forEach(function(t) {
+    t.addEventListener('click', function() {
+      tabs.forEach(function(tb) { tb.classList.remove('active'); });
+      t.classList.add('active');
+      var target = t.getAttribute('data-tab');
+      document.querySelectorAll('.panel-section').forEach(function(p) { p.classList.remove('active'); });
+      var panel = document.getElementById('tab-' + target);
+      if (panel) panel.classList.add('active');
+    });
+  });
+
+  // Chat System
+  function initChatView() {
+    var joinBox = document.getElementById('chat-join-box');
+    var activeBox = document.getElementById('chat-active-box');
+    var tag = document.getElementById('current-user-tag');
+
+    if (session && session.session_id) {
+      joinBox.style.display = 'none';
+      activeBox.style.display = 'flex';
+      tag.textContent = session.nickname;
+      pollChatMessages();
+      if (!pollTimer) pollTimer = setInterval(pollChatMessages, 2500);
+    } else {
+      joinBox.style.display = 'block';
+      activeBox.style.display = 'none';
+    }
+  }
+
+  var joinForm = document.getElementById('chat-join-form');
+  if (joinForm) {
+    joinForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var input = document.getElementById('chat-nickname-input');
+      var nick = input.value.trim();
+      if (!nick) return;
+
+      fetch('/api/chat/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nickname: nick })
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res.ok) {
+          session = res;
+          localStorage.setItem('matchiq_chat_session', JSON.stringify(session));
+          initChatView();
+        }
+      });
+    });
+  }
+
+  function pollChatMessages() {
+    fetch('/api/chat/messages?room=' + room + '&after_id=' + lastMsgId)
+      .then(function(r) { return r.json(); })
+      .then(function(msgs) {
+        if (!Array.isArray(msgs) || msgs.length === 0) return;
+        var area = document.getElementById('chat-messages-area');
+        msgs.forEach(function(m) {
+          if (m.id > lastMsgId) lastMsgId = m.id;
+          var div = document.createElement('div');
+          div.className = 'msg-bubble';
+          div.innerHTML = '<span class="msg-author" style="color:' + m.avatar_color + '">' + m.nickname + '</span>' +
+                          '<div class="msg-text">' + m.message + '</div>';
+          area.appendChild(div);
+        });
+        area.scrollTop = area.scrollHeight;
+      });
+  }
+
+  var sendForm = document.getElementById('chat-send-form');
+  if (sendForm) {
+    sendForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      if (!session || !session.session_id) return;
+      var input = document.getElementById('chat-msg-input');
+      var msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+
+      fetch('/api/chat/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Session-Id': session.session_id
+        },
+        body: JSON.stringify({ room: room, message: msg })
+      }).then(function() {
+        pollChatMessages();
+      });
+    });
+  }
+
+  loadMatch();
+  initChatView();
+})();
+</script>
