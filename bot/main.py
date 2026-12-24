@@ -151,13 +151,17 @@ async def predict(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not pred:
         from core.poisson import predict_match, compute_team_strengths
         strengths = compute_team_strengths()
-        p = predict_match(match["home_team_id"], match["away_team_id"], strengths)
+        p = predict_match(
+            match["home_team_id"], match["away_team_id"],
+            stage=match["stage"] or "GROUP_STAGE",
+            goals_strengths=strengths,
+        )
         pred = {
-            "home": p["home_win_prob"],
-            "draw": p["draw_prob"],
-            "away": p["away_win_prob"],
-            "xg_home": p["expected_home_goals"],
-            "xg_away": p["expected_away_goals"],
+            "home": p["home_win"],
+            "draw": p["draw"],
+            "away": p["away_win"],
+            "xg_home": p["exp_home_goals"],
+            "xg_away": p["exp_away_goals"],
         }
 
     winner = match["home"] if pred["home"] > pred["away"] else (match["away"] if pred["away"] > pred["home"] else "Draw")
